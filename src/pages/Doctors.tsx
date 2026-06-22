@@ -161,7 +161,7 @@ export default function Doctors() {
         </div>
       ),
     },
-    { key: 'planCount', header: '治疗数', align: 'right' as const, render: (row: DoctorMetric) => <span className="font-data text-slate-700">{row.planCount}</span> },
+    { key: 'planCount', header: '方案开具数量', align: 'right' as const, render: (row: DoctorMetric) => <span className="font-data text-slate-700">{row.planCount}</span> },
     { key: 'avgSatisfaction', header: '满意度', align: 'right' as const, render: (row: DoctorMetric) => <span className="font-data font-medium text-emerald-600">{row.avgSatisfaction}</span> },
     {
       key: 'abnormalRate', header: '异常率', align: 'right' as const,

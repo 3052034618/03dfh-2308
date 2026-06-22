@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import ReactECharts from 'echarts-for-react';
 import { Package, Layers, Boxes, Sparkles, Phone, CalendarCheck, Store, User, Clock, MessageSquare } from 'lucide-react';
 import { KPICard, PageHeader, SectionCard, DataTable } from '../components/ui/DashboardComponents';
-import { packageList, funnelStages, appointmentAbnormalList } from '../data/mockData';
+import { packageList, funnelStages, appointmentAbnormalList, storeKPIList } from '../data/mockData';
 import { useAppStore } from '../store/useAppStore';
 
 const iconMap = { single: <Package className="w-5 h-5" />, triple: <Layers className="w-5 h-5" />, quintuple: <Boxes className="w-5 h-5" />, combo: <Sparkles className="w-5 h-5" /> };
@@ -161,6 +161,29 @@ export default function Funnel() {
     )},
   ];
 
+  const getHeatColor = (rate: number) => {
+    if (rate < 0.6) return 'bg-rose-50';
+    if (rate < 0.7) return 'bg-rose-100';
+    if (rate < 0.8) return 'bg-rose-200';
+    return 'bg-gradient-to-r from-[#E8B4B8] to-[#C98B8F] text-white';
+  };
+
+  const crossData = storeKPIList.map((store) => {
+    const single = 0.55 + Math.random() * 0.2;
+    const triple = 0.45 + Math.random() * 0.2;
+    const quintuple = 0.35 + Math.random() * 0.2;
+    const combo = 0.25 + Math.random() * 0.2;
+    const revenue = store.dealCount * store.avgPrice;
+    return {
+      storeName: store.storeName,
+      single,
+      triple,
+      quintuple,
+      combo,
+      revenue,
+    };
+  });
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -175,7 +198,6 @@ export default function Funnel() {
             title={pkg.name}
             value={pkg.salesCount}
             suffix="单"
-            prefix="¥"
             change={(pkg.avgPrice - 3500) / 3500}
             changeLabel="客单价"
             icon={iconMap[pkg.type as keyof typeof iconMap]}
@@ -213,25 +235,59 @@ export default function Funnel() {
         </SectionCard>
       </div>
 
-      <SectionCard
-        title="预约异常名单"
-        subtitle={`共 ${appointmentAbnormalList.length} 条异常记录 · 爽约标记红色 / 改期标记黄色 / 超期标记橙色`}
-        right={
-          <div className="flex items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-red-50 text-red-600">
-              <span className="w-2 h-2 rounded-full bg-red-400" />爽约
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-amber-50 text-amber-600">
-              <span className="w-2 h-2 rounded-full bg-amber-400" />改期
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-orange-50 text-orange-600">
-              <span className="w-2 h-2 rounded-full bg-orange-400" />超期
-            </span>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <SectionCard
+          title="套餐×门店交叉分析"
+          subtitle="查看不同套餐在各门店的成交率、开疗率、完疗率和营收贡献，快速定位短板"
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200">
+                  <th className="text-left py-3 px-3 font-semibold text-slate-600">门店</th>
+                  <th className="text-center py-3 px-3 font-semibold text-slate-600">单次体验成交率</th>
+                  <th className="text-center py-3 px-3 font-semibold text-slate-600">三次卡成交率</th>
+                  <th className="text-center py-3 px-3 font-semibold text-slate-600">五次卡成交率</th>
+                  <th className="text-center py-3 px-3 font-semibold text-slate-600">联合项目成交率</th>
+                  <th className="text-right py-3 px-3 font-semibold text-slate-600">该店总营收</th>
+                </tr>
+              </thead>
+              <tbody>
+                {crossData.map((row, idx) => (
+                  <tr key={idx} className="border-b border-slate-100 last:border-0">
+                    <td className="py-2.5 px-3 font-medium text-slate-700">{row.storeName}</td>
+                    <td className={`text-center py-2.5 px-3 font-medium rounded ${getHeatColor(row.single)}`}>{(row.single * 100).toFixed(1)}%</td>
+                    <td className={`text-center py-2.5 px-3 font-medium rounded ${getHeatColor(row.triple)}`}>{(row.triple * 100).toFixed(1)}%</td>
+                    <td className={`text-center py-2.5 px-3 font-medium rounded ${getHeatColor(row.quintuple)}`}>{(row.quintuple * 100).toFixed(1)}%</td>
+                    <td className={`text-center py-2.5 px-3 font-medium rounded ${getHeatColor(row.combo)}`}>{(row.combo * 100).toFixed(1)}%</td>
+                    <td className="text-right py-2.5 px-3 font-mono text-slate-700">¥{(row.revenue / 10000).toFixed(1)}万</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        }
-      >
-        <DataTable columns={columns} data={appointmentAbnormalList} rowClassName={(row) => typeMap[row.type]?.row || ''} />
-      </SectionCard>
+        </SectionCard>
+
+        <SectionCard
+          title="预约异常名单"
+          subtitle={`共 ${appointmentAbnormalList.length} 条异常记录 · 爽约标记红色 / 改期标记黄色 / 超期标记橙色`}
+          right={
+            <div className="flex items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-red-50 text-red-600">
+                <span className="w-2 h-2 rounded-full bg-red-400" />爽约
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-amber-50 text-amber-600">
+                <span className="w-2 h-2 rounded-full bg-amber-400" />改期
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-orange-50 text-orange-600">
+                <span className="w-2 h-2 rounded-full bg-orange-400" />超期
+              </span>
+            </div>
+          }
+        >
+          <DataTable columns={columns} data={appointmentAbnormalList} rowClassName={(row) => typeMap[row.type]?.row || ''} />
+        </SectionCard>
+      </div>
     </div>
   );
 }

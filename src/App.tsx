@@ -7,6 +7,7 @@ import Doctors from '@/pages/Doctors';
 import Customers from '@/pages/Customers';
 import Risks from '@/pages/Risks';
 import Reports from '@/pages/Reports';
+import StoreDetail from '@/pages/StoreDetail';
 
 export default function App() {
   return (
@@ -19,11 +20,13 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Navigate to="/overview" replace />} />
               <Route path="/overview" element={<Overview />} />
+              <Route path="/store/:storeId" element={<StoreDetail />} />
               <Route path="/funnel" element={<Funnel />} />
               <Route path="/doctors" element={<Doctors />} />
               <Route path="/customers" element={<Customers />} />
               <Route path="/risks" element={<Risks />} />
               <Route path="/reports" element={<Reports />} />
+              <Route path="/store/:storeId" element={<StoreDetail />} />
             </Routes>
           </main>
         </div>

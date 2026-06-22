@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import ReactECharts from 'echarts-for-react';
 import {
   Users,
@@ -7,6 +8,7 @@ import {
   CheckCircle2,
   Banknote,
   RefreshCw,
+  ChevronRight,
 } from 'lucide-react';
 import { KPICard, PageHeader, SectionCard, DataTable } from '../components/ui/DashboardComponents';
 import { storeKPIList, generateTrendData } from '../data/mockData';
@@ -73,9 +75,11 @@ function aggregateKPIs(stores: StoreKPI[]) {
 const storeColors = ['#C98B8F', '#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', '#EF4444'];
 
 export default function Overview() {
+  const navigate = useNavigate();
   const { selectedStores, timeGranularity, setTimeGranularity } = useAppStore();
   const activeStores = selectedStores.length > 0 ? selectedStores : storeKPIList;
   const [localGranularity, setLocalGranularity] = useState<'day' | 'week' | 'month'>(timeGranularity);
+  const rankTableRef = useRef<HTMLDivElement>(null);
 
   const aggregated = useMemo(() => aggregateKPIs(activeStores), [activeStores]);
   const globalTrend = useMemo(() => generateTrendData(localGranularity), [localGranularity]);
@@ -146,6 +150,21 @@ export default function Overview() {
     setTimeGranularity(g);
   };
 
+  useEffect(() => {
+    const el = rankTableRef.current;
+    if (!el) return;
+    const handle = (e: MouseEvent) => {
+      const tr = (e.target as HTMLElement).closest('tr');
+      if (!tr || !tr.parentElement) return;
+      const idx = Array.from(tr.parentElement.children).indexOf(tr);
+      if (idx >= 0 && idx < rankingData.length) {
+        navigate(`/store/${rankingData[idx].storeId}`);
+      }
+    };
+    el.addEventListener('click', handle);
+    return () => el.removeEventListener('click', handle);
+  }, [rankingData, navigate]);
+
   return (
     <div className="space-y-6">
       <PageHeader title="经营总览" description="多店核心经营指标全景监控，实时洞察业务健康度" />
@@ -184,11 +203,12 @@ export default function Overview() {
 
       <SectionCard
         title="门店综合排名"
-        subtitle="基于开疗率、完疗率、续卡率、成交率加权计算综合得分"
+        subtitle="基于开疗率、完疗率、续卡率、成交率加权计算综合得分 · 点击门店行可进入详情视图"
         className="opacity-0 animate-fade-in-up stagger-8"
       >
-        <DataTable
-          columns={[
+        <div ref={rankTableRef}>
+          <DataTable
+            columns={[
             { key: 'rank', header: '排名', align: 'center', className: 'w-16', render: (r) => (
               <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ${
                 r.rank === 1 ? 'bg-gradient-to-br from-[#E8B4B8] to-[#C98B8F] text-white' :
@@ -200,7 +220,11 @@ export default function Overview() {
             { key: 'storeName', header: '门店', render: (r) => (
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-50 to-rose-100 flex items-center justify-center text-rose-600 font-serif font-bold text-sm">{r.storeName.slice(0, 2)}</div>
-                <div><div className="font-medium text-slate-800">{r.storeName}</div><div className="text-xs text-slate-400">{r.city}</div></div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium text-slate-800 truncate">{r.storeName}</div>
+                  <div className="text-xs text-slate-400">{r.city}</div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
               </div>
             )},
             { key: 'consultationCount', header: '咨询量', align: 'right', render: (r) => <span className="font-data text-slate-700">{r.consultationCount.toLocaleString()}</span> },
@@ -218,7 +242,9 @@ export default function Overview() {
             )},
           ]}
           data={rankingData}
-        />
+          rowClassName={(r) => `cursor-pointer group hover:bg-rose-50/40 transition-colors${r ? '' : ''}`}
+          />
+        </div>
       </SectionCard>
     </div>
   );

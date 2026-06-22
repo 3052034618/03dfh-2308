@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { PageHeader, SectionCard, ProgressBar, DataTable } from '@/components/ui/DashboardComponents';
-import { storeKPIList, generateWeeklyReport, storeComparisonData } from '@/data/mockData';
+import { storeKPIList, generateWeeklyReport, storeComparisonData, appointmentAbnormalList, riskList } from '@/data/mockData';
 import { useAppStore } from '@/store/useAppStore';
-import { FileText, FileSpreadsheet, Download, Clock, CheckCircle2 } from 'lucide-react';
+import { FileText, FileSpreadsheet, Download, Clock, CheckCircle2, AlertTriangle, PhoneOff } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
-import type { WeeklyReport, StoreComparisonRow } from '@/types';
+import type { WeeklyReport, StoreComparisonRow, AppointmentAbnormal, RiskItem } from '@/types';
 
 type MetricKey = keyof StoreComparisonRow;
 
@@ -32,6 +32,15 @@ export default function Reports() {
   const [selectedStore, setSelectedStore] = useState(storeKPIList[0].storeName);
   const [weeklyReport, setWeeklyReport] = useState<WeeklyReport | null>(null);
   const [selectedMetrics, setSelectedMetrics] = useState<MetricKey[]>(EXPORT_METRICS.map((m) => m.key));
+
+  const storeAbnormalList = useMemo<AppointmentAbnormal[]>(
+    () => appointmentAbnormalList.filter((a) => a.storeName === selectedStore),
+    [selectedStore]
+  );
+  const storeRiskList = useMemo<RiskItem[]>(
+    () => riskList.filter((r) => r.storeName === selectedStore && !r.resolved),
+    [selectedStore]
+  );
 
   const handleGenerateReport = () => {
     const report = generateWeeklyReport(selectedStore);
@@ -77,6 +86,40 @@ export default function Reports() {
     ];
     const ws3 = XLSX.utils.aoa_to_sheet(equipData);
     XLSX.utils.book_append_sheet(wb, ws3, '仪器利用率');
+
+    const abnormalTypeMap: Record<string, string> = { missed: '爽约', rescheduled: '改期', overdue: '超期' };
+    const followStatusMap: Record<string, string> = { pending: '待跟进', contacted: '已联系', resolved: '已处理' };
+    const abnormalSheetData = [
+      ['客户姓名', '电话', '异常类型', '套餐类型', '原预约日期', '跟进顾问', '跟进状态'],
+      ...storeAbnormalList.map((a) => [
+        a.customerName,
+        a.phone,
+        abnormalTypeMap[a.type] || a.type,
+        a.packageName,
+        a.originalDate,
+        a.advisorName,
+        followStatusMap[a.followStatus] || a.followStatus,
+      ]),
+    ];
+    const ws4 = XLSX.utils.aoa_to_sheet(abnormalSheetData);
+    XLSX.utils.book_append_sheet(wb, ws4, '异常客户');
+
+    const riskTypeMap: Record<string, string> = { interval: '治疗间隔过长', complaint: '术后投诉', photo_missing: '照片缺失', overdue: '超期未做' };
+    const riskLevelMap: Record<string, string> = { high: '高', medium: '中', low: '低' };
+    const riskSheetData = [
+      ['风险类型', '等级', '客户姓名', '描述', '发生日期', '处理人', '是否已解决'],
+      ...storeRiskList.map((r) => [
+        riskTypeMap[r.type] || r.type,
+        riskLevelMap[r.level] || r.level,
+        r.customerName,
+        r.description,
+        r.date,
+        r.handler || '-',
+        r.resolved ? '是' : '否',
+      ]),
+    ];
+    const ws5 = XLSX.utils.aoa_to_sheet(riskSheetData);
+    XLSX.utils.book_append_sheet(wb, ws5, '风险预警');
 
     const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     saveAs(new Blob([out], { type: 'application/octet-stream' }), `门店周报_${weeklyReport.storeName}_${Date.now()}.xlsx`);
@@ -210,6 +253,93 @@ export default function Reports() {
                       <ProgressBar value={e.utilization * 100} color="emerald" showLabel={false} height={6} />
                     </div>
                   ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-5 pt-2">
+              <div className="rounded-2xl border border-slate-100 overflow-hidden">
+                <div className="px-4 py-3 bg-amber-50/60 border-b border-slate-100 flex items-center gap-2">
+                  <PhoneOff className="w-4 h-4 text-amber-600" />
+                  <h4 className="text-sm font-semibold text-slate-700">关键异常客户</h4>
+                  <span className="ml-auto text-xs text-amber-700 font-medium bg-amber-100 px-2 py-0.5 rounded-full">{storeAbnormalList.length}</span>
+                </div>
+                <div className="max-h-56 overflow-y-auto">
+                  {storeAbnormalList.length === 0 ? (
+                    <p className="text-center text-xs text-slate-400 py-8">本周无预约异常</p>
+                  ) : (
+                    <table className="w-full text-sm">
+                      <thead className="bg-slate-50/70">
+                        <tr>
+                          <th className="px-3 py-2 text-left text-xs font-semibold text-slate-500">客户</th>
+                          <th className="px-3 py-2 text-left text-xs font-semibold text-slate-500">异常</th>
+                          <th className="px-3 py-2 text-left text-xs font-semibold text-slate-500">顾问</th>
+                          <th className="px-3 py-2 text-left text-xs font-semibold text-slate-500">状态</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-50">
+                        {storeAbnormalList.map((a) => (
+                          <tr key={a.id} className="hover:bg-slate-50/50">
+                            <td className="px-3 py-2">
+                              <div className="font-medium text-slate-700 text-xs">{a.customerName}</div>
+                              <div className="text-[11px] text-slate-400">{a.phone}</div>
+                            </td>
+                            <td className="px-3 py-2">
+                              <span className={`tag ${a.type === 'missed' ? 'bg-red-50 text-red-600' : a.type === 'rescheduled' ? 'bg-amber-50 text-amber-600' : 'bg-orange-50 text-orange-600'}`}>
+                                {a.type === 'missed' ? '爽约' : a.type === 'rescheduled' ? '改期' : '超期'}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-xs text-slate-600">{a.advisorName}</td>
+                            <td className="px-3 py-2">
+                              <span className={`text-[11px] ${a.followStatus === 'pending' ? 'text-red-600' : a.followStatus === 'contacted' ? 'text-amber-600' : 'text-emerald-600'}`}>
+                                {a.followStatus === 'pending' ? '待跟进' : a.followStatus === 'contacted' ? '已联系' : '已处理'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-100 overflow-hidden">
+                <div className="px-4 py-3 bg-red-50/60 border-b border-slate-100 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-red-600" />
+                  <h4 className="text-sm font-semibold text-slate-700">风险客户预警</h4>
+                  <span className="ml-auto text-xs text-red-700 font-medium bg-red-100 px-2 py-0.5 rounded-full">{storeRiskList.length}</span>
+                </div>
+                <div className="max-h-56 overflow-y-auto">
+                  {storeRiskList.length === 0 ? (
+                    <p className="text-center text-xs text-slate-400 py-8">本周无新增风险</p>
+                  ) : (
+                    <table className="w-full text-sm">
+                      <thead className="bg-slate-50/70">
+                        <tr>
+                          <th className="px-3 py-2 text-left text-xs font-semibold text-slate-500">客户</th>
+                          <th className="px-3 py-2 text-left text-xs font-semibold text-slate-500">类型</th>
+                          <th className="px-3 py-2 text-left text-xs font-semibold text-slate-500">等级</th>
+                          <th className="px-3 py-2 text-left text-xs font-semibold text-slate-500">描述</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-50">
+                        {storeRiskList.map((r) => (
+                          <tr key={r.riskId} className="hover:bg-slate-50/50">
+                            <td className="px-3 py-2 font-medium text-slate-700 text-xs">{r.customerName}</td>
+                            <td className="px-3 py-2 text-xs text-slate-600">
+                              {r.type === 'interval' ? '治疗间隔过长' : r.type === 'complaint' ? '术后投诉' : r.type === 'photo_missing' ? '照片缺失' : '超期未做'}
+                            </td>
+                            <td className="px-3 py-2">
+                              <span className={`tag ${r.level === 'high' ? 'bg-red-50 text-red-600' : r.level === 'medium' ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'}`}>
+                                {r.level === 'high' ? '高' : r.level === 'medium' ? '中' : '低'}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-[11px] text-slate-500 max-w-[180px] truncate">{r.description}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
                 </div>
               </div>
             </div>

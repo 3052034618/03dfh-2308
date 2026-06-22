@@ -209,7 +209,7 @@ export function DataTable({
   data,
   rowClassName,
 }: {
-  columns: { key: string; header: string; render?: (row: any) => ReactNode; className?: string; align?: 'left' | 'right' | 'center' }[];
+  columns: { key: string; header: string; render?: (row: any, i: number) => ReactNode; className?: string; align?: 'left' | 'right' | 'center' }[];
   data: any[];
   rowClassName?: (row: any, i: number) => string;
 }) {
@@ -239,7 +239,7 @@ export function DataTable({
                   key={col.key}
                   className={`px-4 py-3.5 whitespace-nowrap text-${col.align ?? 'left'} ${col.className ?? ''}`}
                 >
-                  {col.render ? col.render(row) : row[col.key]}
+                  {col.render ? col.render(row, i) : row[col.key]}
                 </td>
               ))}
             </tr>
